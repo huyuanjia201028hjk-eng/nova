@@ -3,7 +3,6 @@ import SwiftUI
 /// 设置：服务商、模型、对话模式、API Key、昵称。
 /// API Key 经 SettingsStore 写入 Keychain，不落 UserDefaults。
 struct SettingsView: View {
-    @EnvironmentObject private var viewModel: ChatViewModel
     @State private var settings = SettingsStore.shared
 
     @State private var providerID: String
