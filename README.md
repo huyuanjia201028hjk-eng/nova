@@ -1,14 +1,38 @@
-# Nova（iOS AI 编程助手）
+# Nova
 
-## 没有 Mac 打包 IPA（免费）
-1. 注册 GitHub，新建一个仓库（Private 也可以）。
-2. 把本文件夹里的所有文件（包括隐藏的 .github 文件夹）上传到仓库根目录，分支用 main。
-3. 打开仓库的 Actions 页面，等 "Build IPA" 跑完（约 5-10 分钟，绿色对勾）。
-4. 点进这次运行，页面底部 Artifacts 里下载 Nova-ipa，解压得到 Nova.ipa。
-5. 用你的签名工具给 Nova.ipa 签名并安装。
-6. 打开 App → 右上角设置 → 选服务商、填 API Key、选模型。
+一个兼容 OpenAI 协议的 SwiftUI 本地聊天客户端，支持 SSE 流式回复、多服务商切换、历史会话与灵感推荐。
 
-## 免费 API Key
-- OpenRouter: openrouter.ai（选带 :free 的模型）
-- 硅基流动: siliconflow.cn
-- Groq: console.groq.com
+## 架构分层
+
+```
+Sources/
+├── Core/              # 主题、间距等全局规范
+├── Models/           # 会话、消息、服务商、错误类型等纯模型
+├── Services/          # API 通信、设置存储（Keychain）、历史持久化
+├── Features/
+│   ├── Chat/         # 聊天视图 + 视图模型
+│   ├── History/      # 历史会话列表
+│   ├── Inspiration/   # 灵感推荐
+│   ├── Mascot/       # 拟人角色动画
+│   └── Settings/     # 设置页
+└── NovaApp.swift      # App 入口与 Tab 装配
+```
+
+- **视图层**只绑定 `ChatViewModel` 的状态，不直接发起网络请求。
+- **服务层**负责网络通信、Keychain 存储、本地 JSON 持久化，可独立替换。
+- API Key 存放在系统 Keychain，不写入 UserDefaults。
+
+## 本地构建
+
+需要 Xcode 15+ / iOS 16 部署目标：
+
+```bash
+xcodegen generate
+xcodebuild -project Nova.xcodeproj -scheme Nova -configuration Release -sdk iphoneos build
+```
+
+云端无签名打包由 `.github/workflows/build.yml` 完成。
+
+## 安装
+
+Release 中的 `Nova.ipa` 为无签名包，使用全能签等签名工具签名后侧载安装。
