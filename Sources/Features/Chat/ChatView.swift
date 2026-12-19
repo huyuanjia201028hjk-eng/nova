@@ -75,9 +75,8 @@ struct ChatView: View {
 
     private var inputBar: some View {
         HStack(spacing: Theme.Spacing.sm) {
-            TextField("输入消息…", text: $viewModel.inputText, axis: .vertical)
+            TextField("输入消息…", text: $viewModel.inputText)
                 .focused($inputFocused)
-                .lineLimit(1...4)
                 .padding(Theme.Spacing.sm)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
 
@@ -87,7 +86,7 @@ struct ChatView: View {
             } label: {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.title)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundColor(Theme.accent)
             }
             .disabled(viewModel.inputText.trimmingCharacters(in: .whitespaces).isEmpty
                        || viewModel.isStreaming)

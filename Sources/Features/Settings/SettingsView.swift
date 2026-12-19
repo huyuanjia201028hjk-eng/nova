@@ -35,7 +35,7 @@ struct SettingsView: View {
                             Text(provider.name).tag(provider.id)
                         }
                     }
-                    .onChange(of: providerID) { _, newValue in
+                    .onChange(of: providerID) { newValue in
                         let p = ProviderCatalog.provider(id: newValue)
                         baseURL = p.baseURL
                         if let firstModel = p.models.first {
@@ -45,8 +45,6 @@ struct SettingsView: View {
                     }
 
                     TextField("接口地址（OpenAI 兼容）", text: $baseURL)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
 
                     Picker("模型", selection: $model) {
                         let options = selectedProvider.models.isEmpty ? [model] : selectedProvider.models
@@ -63,8 +61,6 @@ struct SettingsView: View {
 
                 Section("账号") {
                     SecureField("API Key", text: $apiKey)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
                     TextField("昵称（可选）", text: $userName)
                 }
 

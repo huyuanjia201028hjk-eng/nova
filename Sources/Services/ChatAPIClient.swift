@@ -10,16 +10,14 @@ protocol ChatAPIClientProtocol {
         model: String,
         systemPrompt: String,
         messages: [ChatMessage]
-    ) async throws -> AsyncThrowingStream<String, Error>
+    ) -> AsyncThrowingStream<String, Error>
 }
 
 final class ChatAPIClient: ChatAPIClientProtocol {
     private let session: URLSession
-    private let decoder: JSONDecoder
 
     init(session: URLSession = .shared) {
         self.session = session
-        self.decoder = JSONDecoder()
     }
 
     func stream(
@@ -28,81 +26,68 @@ final class ChatAPIClient: ChatAPIClientProtocol {
         model: String,
         systemPrompt: String,
         messages: [ChatMessage]
-    ) async throws -> AsyncThrowingStream<String, Error> {
-        guard !apiKey.isEmpty else { throw ChatError.missingAPIKey }
-
-        let trimmedBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let endpoint = URL(string: trimmedBase + "/chat/completions") else {
-            throw ChatError.invalidURL
-        }
-
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 20
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-
-        let payload = ChatRequest(
-            model: model,
-            messages: [ChatMessage(role: "system", content: systemPrompt)] + messages,
-            stream: true
-        )
-        request.httpBody = try JSONEncoder().encode(payload)
-
-        return AsyncThrowingStream { continuation in
-            Task {
+    ) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
                 do {
+                    guard !apiKey.isEmpty else { throw ChatError.missingAPIKey }
+
+                    let trimmedBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard let endpoint = URL(string: trimmedBase + "/chat/completions") else {
+                        throw ChatError.invalidURL
+                    }
+
+                    var request = URLRequest(url: endpoint)
+                    request.httpMethod = "POST"
+                    request.timeoutInterval = 20
+                    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+
+                    let requestMessages = [ChatMessage(role: "system", content: systemPrompt)] + messages
+                    let body: [String: Any] = [
+                        "model": model,
+                        "stream": true,
+                        "messages": requestMessages.map { ["role": $0.role, "content": $0.content] }
+                    ]
+                    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
                     let (asyncBytes, response) = try await session.bytes(for: request)
                     guard let http = response as? HTTPURLResponse else {
-                        continuation.finish(throwing: ChatError.network("无法解析响应"))
-                        return
+                        throw ChatError.network("无法解析响应")
                     }
                     guard (200...299).contains(http.statusCode) else {
-                        let body = await asyncBytes.reduce(into: Data()) { $0.append($1) }
-                        continuation.finish(throwing: ChatError.http(
+                        var errText = ""
+                        for try await line in asyncBytes.lines { errText += line }
+                        throw ChatError.http(
                             status: http.statusCode,
-                            detail: String(data: body, encoding: .utf8) ?? "未知错误"
-                        ))
-                        return
+                            detail: String(errText.prefix(300))
+                        )
                     }
 
                     for try await line in asyncBytes.lines {
-                        guard line.hasPrefix("data: ") else { continue }
-                        let raw = String(line.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+                        guard line.hasPrefix("data:") else { continue }
+                        let raw = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
                         guard raw != "[DONE]" else { break }
                         guard let data = raw.data(using: .utf8),
-                              let chunk = try? decoder.decode(ChatChunk.self, from: data),
-                              let delta = chunk.choices?.first?.delta?.content,
-                              !delta.isEmpty
+                              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                              let choices = json["choices"] as? [[String: Any]],
+                              let first = choices.first,
+                              let delta = first["delta"] as? [String: Any],
+                              let deltaText = delta["content"] as? String,
+                              !deltaText.isEmpty
                         else { continue }
-                        continuation.yield(delta)
+                        continuation.yield(deltaText)
                     }
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish(throwing: ChatError.cancelled)
+                } catch let err as ChatError {
+                    continuation.finish(throwing: err)
                 } catch {
                     continuation.finish(throwing: ChatError.network(error.localizedDescription))
                 }
             }
+            continuation.onTermination = { _ in task.cancel() }
         }
-    }
-}
-
-// MARK: - 请求与响应模型
-
-private struct ChatRequest: Encodable {
-    let model: String
-    let messages: [ChatMessage]
-    let stream: Bool
-}
-
-private struct ChatChunk: Decodable {
-    let choices: [Choice]?
-
-    struct Choice: Decodable {
-        let delta: Delta?
-    }
-    struct Delta: Decodable {
-        let content: String?
     }
 }

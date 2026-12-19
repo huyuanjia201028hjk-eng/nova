@@ -68,7 +68,7 @@ final class ChatViewModel: ObservableObject {
         messages.append(ChatMessage(role: "assistant", content: ""))
 
         do {
-            let stream = try await apiClient.stream(
+            let stream = apiClient.stream(
                 baseURL: settings.baseURL,
                 apiKey: settings.apiKey,
                 model: settings.model,

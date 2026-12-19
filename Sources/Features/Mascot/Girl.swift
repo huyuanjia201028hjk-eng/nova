@@ -13,8 +13,8 @@ struct Girl: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(.linearGradient(colors: [.pink.opacity(0.35), .purple.opacity(0.35)],
-                                      startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [.pink.opacity(0.35), .purple.opacity(0.35)],
+                                     startPoint: .top, endPoint: .bottom))
                 .frame(width: 120, height: 120)
 
             // 眼睛

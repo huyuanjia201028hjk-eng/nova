@@ -8,8 +8,7 @@ struct HistoryView: View {
         NavigationStack {
             List {
                 if viewModel.savedConversations.isEmpty {
-                    ContentUnavailableView("暂无历史对话", systemImage: "clock",
-                                           description: Text("开始一段对话后会自动保存在这里。"))
+                    emptyState
                 } else {
                     ForEach(viewModel.savedConversations) { conv in
                         Button {
@@ -21,7 +20,6 @@ struct HistoryView: View {
                                 Text(conv.messages.last?.content ?? "")
                                     .font(.footnote)
                                     .foregroundColor(.secondary)
-                                    .lineLimit(1)
                             }
                         }
                     }
@@ -34,5 +32,20 @@ struct HistoryView: View {
                 }
             }
         }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: Theme.Spacing.sm) {
+            Image(systemName: "clock")
+                .font(.largeTitle)
+                .foregroundColor(.secondary)
+            Text("暂无历史对话")
+                .font(.headline)
+            Text("开始一段对话后会自动保存在这里。")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Theme.Spacing.lg)
     }
 }
