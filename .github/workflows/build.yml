@@ -20,6 +20,17 @@ jobs:
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Nova.app Payload/
           zip -r Nova.ipa Payload
+      - name: Publish IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0"
+          # 若已有同名 Release 则删除旧 IPA 资产，避免重复
+          gh release upload "$TAG" Nova.ipa --clobber || true
+          # 没有 Release 就创建一个
+          gh release create "$TAG" Nova.ipa \
+            --title "Nova 1.0" \
+            --notes "无签名 Release 包，用全能签等签名工具签名后安装。" || true
       - uses: actions/upload-artifact@v4
         with:
           name: Nova-ipa
